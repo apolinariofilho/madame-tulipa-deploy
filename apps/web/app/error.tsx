@@ -1,0 +1,2 @@
+'use client';
+export default function ErrorPage({reset}:{error:Error&{digest?:string};reset:()=>void}){return <main className="legal-page"><article><p className="legal-eyebrow">Madame Tulipa</p><h1>Não foi possível abrir esta tela</h1><p>Tente novamente. Se o problema continuar, volte ao início do sistema.</p><div className="security-actions"><button className="primary" onClick={reset}>Tentar novamente</button><a className="secondary" href="/dashboard">Voltar ao dashboard</a></div></article></main>;}

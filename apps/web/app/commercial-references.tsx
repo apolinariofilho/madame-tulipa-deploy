@@ -1,0 +1,42 @@
+'use client';
+import {useState} from 'react';
+type Row=Record<string,any>;
+type Props={rows:Row[];editable:boolean;api:(path:string,method?:string,body?:unknown)=>Promise<any>;onSaved:()=>Promise<void>};
+const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const money=(n:number)=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function Icon({kind}:{kind:string}){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={kind==='edit'?'M16 3l5 5-12 12H4v-5z M14 5l5 5':'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7'}/></svg>;}
+export default function CommercialReferences({rows,editable,api,onSaved}:Props){
+ const [search,setSearch]=useState(''),[editor,setEditor]=useState<Row|null>(null),[removing,setRemoving]=useState<Row|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const groups=new Map<string,{name:string;phone:string;rows:Row[]}>();
+ for(const row of rows){const key=(row.consultant_name||'')+'|'+(row.consultant_phone||'');if(!groups.has(key))groups.set(key,{name:row.consultant_name||'Sem representante',phone:row.consultant_phone||'',rows:[]});groups.get(key)!.rows.push(row);}
+ const open=(value:Row)=>{setError('');setEditor(value);};
+ const update=(key:string,value:string)=>setEditor(e=>e?{...e,[key]:value}:e);
+ async function save(){if(!editor)return;setBusy(true);setError('');try{
+  const targets=editor.mode==='consultant'?editor.rows:editor.mode==='region'?editor.rows:[editor];
+  for(const row of targets)await api('/configuration/references'+(row.id?'/'+row.id:''),row.id?'PATCH':'POST',{name:row.name,region:editor.mode==='region'?editor.region:row.region,price:Number(row.price),consultantName:editor.mode==='consultant'?editor.consultant_name:row.consultant_name,consultantPhone:String(editor.mode==='consultant'?editor.consultant_phone:row.consultant_phone).replace(/\D/g,'')});
+  await onSaved();setEditor(null);
+ }catch(e){setError((e as Error).message);await onSaved().catch(()=>{});}finally{setBusy(false);}}
+ async function remove(){if(!removing)return;setBusy(true);setError('');try{await api('/configuration/products/'+removing.id,'DELETE');await onSaved();setRemoving(null);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ const matches=(row:Row)=>normalize([row.consultant_name,row.consultant_phone,row.region,row.name].join(' ')).includes(normalize(search.trim()));
+ return <section aria-label="Representantes e áreas atendidas">
+  <div className="resource-toolbar"><div><h3>Representantes e áreas atendidas</h3></div>{editable&&<button className="primary" onClick={()=>open({mode:'price',isNew:true,consultant_name:'',consultant_phone:'',region:'',name:'',price:''})}>+ Adicionar representante</button>}</div>
+  <div className="resource-toolbar"><input aria-label="Buscar referências" placeholder="Buscar representante, região ou produto…" value={search} onChange={e=>setSearch(e.target.value)} style={{maxWidth:420}}/><small>{groups.size} representante{groups.size===1?'':'es'} · {rows.length} preços</small></div>
+  <div style={{display:'grid',gap:12}}>{[...groups].sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR')).filter(([,g])=>g.rows.some(matches)).map(([key,g])=>{
+   const regions=[...new Set(g.rows.map(r=>r.region as string))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+   return <details key={key} open={search.trim()?true:undefined} className="table-card"><summary style={{padding:'18px 20px',cursor:'pointer'}}><strong>{g.name}</strong><span style={{marginLeft:16,color:'var(--muted)',fontSize:13}}>{g.phone} · {regions.length} regiões</span></summary><div style={{padding:'0 20px 20px',display:'grid',gap:10}}>
+    {editable&&<div className="inline-actions"><button className="text-button" onClick={()=>open({mode:'consultant',rows:g.rows,consultant_name:g.name,consultant_phone:g.phone})}>Editar representante</button><button className="secondary" onClick={()=>open({mode:'price',newRegion:true,consultant_name:g.name,consultant_phone:g.phone,region:'',name:'',price:''})}>+ Adicionar região</button></div>}
+    {regions.filter(region=>g.rows.filter(r=>r.region===region).some(matches)).map(region=>{const prices=g.rows.filter(r=>r.region===region);return <details key={region} open={search.trim()?true:undefined} style={{border:'1px solid var(--line)',borderRadius:10}}><summary style={{padding:'14px 16px',cursor:'pointer'}}><strong>{region}</strong><span style={{marginLeft:12,color:'var(--muted)',fontSize:12}}>{prices.length} preços</span></summary><div style={{padding:'0 16px 16px'}}>
+      {editable&&<div className="resource-toolbar"><button className="text-button" onClick={()=>open({mode:'region',region,rows:prices})}>Editar região</button><button className="secondary" onClick={()=>open({mode:'price',consultant_name:g.name,consultant_phone:g.phone,region,name:'',price:''})}>+ Adicionar preço</button></div>}
+      <div style={{overflowX:'auto'}}><table style={{minWidth:420,width:'100%'}}><thead><tr><th>Produto / barril</th><th>Preço</th>{editable&&<th style={{width:100}}>Ações</th>}</tr></thead><tbody>{prices.map(row=><tr key={row.id}><td>{row.name}</td><td style={{whiteSpace:'nowrap'}}>{money(row.price)}</td>{editable&&<td><div className="inline-actions"><button className="text-button" title="Editar preço" aria-label={'Editar preço de '+row.name+' em '+region} onClick={()=>open({...row,mode:'price'})}><Icon kind="edit"/></button><button className="text-button danger" title="Excluir preço" aria-label={'Excluir preço de '+row.name+' em '+region} onClick={()=>{setError('');setRemoving(row);}}><Icon kind="delete"/></button></div></td>}</tr>)}</tbody></table></div>
+     </div></details>;})}
+   </div></details>;
+  })}</div>
+  {!rows.some(matches)&&<div className="empty">{rows.length?'Nenhuma referência encontrada.':'Adicione um representante para cadastrar regiões e preços.'}</div>}
+  {editor&&<div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-label="Editar referência comercial"><h2>{editor.mode==='consultant'?'Editar representante':editor.mode==='region'?'Editar região':editor.id?'Editar preço':editor.isNew?'Adicionar representante':editor.newRegion?'Adicionar região':'Adicionar preço'}</h2><form onSubmit={e=>{e.preventDefault();save();}}>
+   {(editor.mode==='consultant'||editor.isNew)&&<><label>Nome do representante<input required minLength={2} maxLength={120} disabled={busy} value={editor.consultant_name} onChange={e=>update('consultant_name',e.target.value)}/></label><label>WhatsApp<input required type="tel" pattern="[+0-9 ()-]{8,24}" maxLength={24} disabled={busy} value={editor.consultant_phone} onChange={e=>update('consultant_phone',e.target.value)}/></label></>}
+   {(editor.mode==='region'||editor.newRegion||editor.isNew)&&<label>Região atendida<input required minLength={2} maxLength={100} disabled={busy} value={editor.region} onChange={e=>update('region',e.target.value)}/></label>}
+   {editor.mode==='price'&&<>{(editor.isNew||editor.newRegion)&&<p className="resource-note">Cadastre o primeiro produto e preço desta região.</p>}<label>Produto / barril<input required minLength={2} maxLength={120} disabled={busy} value={editor.name} onChange={e=>update('name',e.target.value)}/></label><label>Preço (R$)<input required type="number" min="0.01" max="99999999" step="0.01" disabled={busy} value={editor.price} onChange={e=>update('price',e.target.value)}/></label></>}
+   {error&&<div role="alert" className="alert">{error}</div>}<div className="modal-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setEditor(null)}>Cancelar</button><button className="primary" disabled={busy}>{busy?'Salvando…':'Salvar'}</button></div></form></section></div>}
+  {removing&&<div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-label="Excluir preço"><h2>Excluir preço?</h2><p>{removing.name} · {removing.region} · {money(removing.price)}</p><p className="resource-note">Esta opção deixará de ser oferecida pela IA nesta região.</p>{error&&<div role="alert" className="alert">{error}</div>}<div className="modal-actions"><button className="secondary" disabled={busy} onClick={()=>setRemoving(null)}>Cancelar</button><button className="danger-button" disabled={busy} onClick={remove}>{busy?'Excluindo…':'Excluir preço'}</button></div></section></div>}
+ </section>;
+}

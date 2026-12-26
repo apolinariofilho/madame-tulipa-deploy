@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.local/
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.mtbackup
+*.tsbuildinfo
+backups/
+files/
+work-audit/
+audit-evidence/
+npm-audit.json
+
+.next-*/

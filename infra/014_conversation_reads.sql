@@ -1,0 +1,1 @@
+CREATE TABLE identity.conversation_reads(user_id uuid NOT NULL REFERENCES identity.users,conversation_id uuid NOT NULL REFERENCES attendance.conversations,last_read_at timestamptz NOT NULL,last_read_id uuid NOT NULL,PRIMARY KEY(user_id,conversation_id));

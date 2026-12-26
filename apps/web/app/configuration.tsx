@@ -1,0 +1,34 @@
+'use client';
+import MediaSettingsPanel from './media-settings';
+import {useEffect,useState} from 'react';
+import BrandLogo from './brand-logo';
+import ModuleMark from './module-mark';
+import CommercialReferences from './commercial-references';
+import CoverageReview from './coverage-review';
+import Connections from './connections';
+import SecurityPanel from './security-panel';
+import PostSales from './post-sales';
+import AIProviders from './ai-providers';
+import Reports from './reports';
+import PermissionsPanel from './permissions-panel';
+type Row=Record<string,any>;type API=(path:string,method?:string,body?:unknown)=>Promise<any>;
+export default function Configuration({api,admin,permissions,refresh,referencesOnly=false}:{api:API;admin:boolean;permissions:Row;referencesOnly?:boolean;refresh:()=>Promise<void>}){
+ const [section,setSection]=useState(referencesOnly?'references':''),[data,setData]=useState<Row|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ useEffect(()=>{if(!referencesOnly&&['security','postsales','ai','reports','media','permissions'].includes(new URLSearchParams(window.location.search).get('modulo')||''))setSection(new URLSearchParams(window.location.search).get('modulo')!);},[referencesOnly]);
+ const load=async()=>setData(await api('/configuration'));useEffect(()=>{load().catch(e=>setError(e.message));},[api]);
+ useEffect(()=>{const key=({ai:'providers',backup:'backups',coverage:'references',postsales:'crm'} as Row)[section]||section;if(section&&(section==='permissions'?!admin:!permissions[key]?.view))setSection('');if(!permissions.references?.view)setData((old:Row|null)=>old?{...old,products:[],consultants:[]}:old);},[JSON.stringify(permissions),section,admin]);
+ const modules=[{id:'media',label:'Mídia e transcrição',description:'Configure APIs e modelos para fotos, áudios e vídeos.',path:''},{id:'reports',label:'Relatórios e exportações',description:'Baixe contatos, atendimentos, CRM e vendas em Excel.',path:''},{id:'postsales',label:'Pós-venda',description:'Configure o contato após o evento e acompanhe as respostas.',path:'M4 5h16v14H4z M4 9h16 M8 3v4 M16 3v4 M8 14l2 2 5-5'},{id:'coverage',label:'Avaliação de cobertura',description:'Defina quem recebe contatos sem localização ou viabilidade.',path:'M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12z M9 9h6 M12 6v6'},{id:'permissions',label:'Permissões de acesso',description:'Defina o que cada perfil pode visualizar e editar.',path:'M8 10V7a4 4 0 0 1 8 0v3 M5 10h14v11H5z M12 14v3'},{id:'security',label:'Segurança',description:'Acompanhe bloqueios de acesso e a proteção do sistema.',path:'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z M8 12l3 3 5-6'},{id:'references',label:'Preços, regiões e representantes',description:'Organize as referências comerciais e os responsáveis de cada região.',path:'M4 4h16v16H4z M4 9h16 M10 4v16 M4 14h16'},{id:'ai',label:'Assistente de IA',description:'Ajuste o atendimento automático e a mensagem de boas-vindas.',path:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M6 6l2 2 M16 16l2 2 M6 18l2-2 M16 8l2-2 M12 8l4 4-4 4-4-4z'},{id:'evolution',label:'Evolution API',description:'Configure o servidor e a chave de acesso da integração.',path:'M4 4h16v12H9l-5 4z'},{id:'backup',label:'Backup e recuperação',description:'Gere e baixe cópias de segurança dos dados do sistema.',path:'M4 4h16v16H4z M4 9h16 M9 14a4 4 0 1 1 0 4 M9 14v4h4'}];
+ const groups=[{title:'Atendimento',description:'A jornada do seu cliente',ids:['ai','media','postsales','coverage']},{title:'Equipe e acesso',description:'Controle e proteção',ids:['permissions','security']},{title:'Sistema',description:'Integrações e continuidade',ids:['reports','evolution','backup']}];
+ const visibleModules=modules.filter(module=>module.id!=='references'&&(module.id==='permissions'?admin:permissions[({ai:'providers',backup:'backups',coverage:'references',postsales:'crm'} as Row)[module.id]||module.id]?.view));
+ if(!section)return <div className="configuration-manager configuration-overview">
+  <header className="settings-heading"><h1>Configurações</h1></header>
+  {error&&<div className="alert" role="alert">{error}</div>}
+  <div className="settings-groups" aria-label="Módulos de configurações">{groups.filter(group=>visibleModules.some(module=>group.ids.includes(module.id))).map(group=><section className="settings-group" key={group.title}><header><h2>{group.title}</h2></header><div className="configuration-modules">{group.ids.map(id=>visibleModules.find(module=>module.id===id)).filter((module):module is typeof modules[number]=>!!module).map(module=><button className="configuration-module" key={module.id} onClick={()=>{setSection(module.id);setError('');setNotice('');}}><span className={"module-icon module-icon-"+module.id}>{module.id==="evolution"?<BrandLogo name="evolution" size={33}/>:<ModuleMark name={module.id==='media'?'ai':module.id}/>}</span><span className="module-copy"><strong>{module.label}</strong><span className="module-description">{module.description}</span></span><svg className="module-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>)}</div></section>)}</div>
+  <footer className="configuration-legal-footer"><nav className="legal-links" aria-label="Documentos e segurança"><a href="/privacidade">Política de Privacidade</a><a href="/termos">Termos de Uso</a><a href="/seguranca">Segurança</a></nav></footer>
+ </div>;
+ return <div className="configuration-manager">{!referencesOnly&&<button className="configuration-back" onClick={()=>{setSection('');setError('');setNotice('');}}><span aria-hidden="true">←</span>Configurações</button>}
+
+ {error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}
+ {section==='media'?<MediaSettingsPanel api={api} editable={!!permissions.media?.edit}/>:section==='reports'?<Reports api={api}/>:section==='postsales'?<PostSales api={api} editable={admin&&!!permissions.crm?.edit}/>:section==='coverage'?<CoverageReview api={api} editable={!!permissions.references?.edit}/>:section==='permissions'&&admin?<PermissionsPanel api={api} onSaved={refresh}/>:section==='security'?<SecurityPanel api={api} editable={admin}/>:section==='evolution'||section==='backup'?<Connections key={section} api={api} admin={true} restoreAllowed={admin} readOnly={!permissions[section==='evolution'?'evolution':'backups']?.edit} initialPanel={section==='evolution'?'credentials':section}/>:!data?<div className="empty">Carregando configurações…</div>:section==='ai'?<AIProviders api={api} admin={!!permissions.providers?.edit}/>:<CommercialReferences rows={data.products} editable={!!permissions.references?.edit} api={api} onSaved={async()=>{await load();await refresh();}}/>}
+ </div>;
+}

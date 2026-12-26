@@ -1,0 +1,1 @@
+CREATE TABLE ops.ai_agents(id uuid PRIMARY KEY,name text NOT NULL,active boolean NOT NULL DEFAULT false,config jsonb NOT NULL DEFAULT '{}',created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),deleted_at timestamptz);

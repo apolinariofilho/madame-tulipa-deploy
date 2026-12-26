@@ -1,0 +1,1 @@
+export function representativeLanguage(text:string){return text.replace(/\bconsultor(?:es|as|a)?\b/gi,word=>{const replacement=/es$|as$/i.test(word)?'representantes':'representante';return word===word.toUpperCase()?replacement.toUpperCase():/^[A-Z]/.test(word)?replacement[0].toUpperCase()+replacement.slice(1):replacement;});}

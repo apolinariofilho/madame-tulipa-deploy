@@ -1,0 +1,6 @@
+import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import {audit,lock} from './db.js';
+import {privileged,once,AppError} from './service.js';
+import type {Actor} from '../../packages/contracts/domain.js';
+export async function createLead(actor:Actor,raw:unknown,key:string){privileged(actor);const b=z.object({name:z.string().trim().min(2).max(120),phone:z.string().regex(/^\d{8,15}$/),region:z.string().trim().min(2).max(100),columnId:z.string().min(1).max(120)}).strict().parse(raw);return once(actor,key,b,async db=>{await lock(db,'pipeline-config');const {rows:[column]}=await db.query('SELECT * FROM crm.pipeline_columns WHERE id=$1 AND deleted_at IS NULL',[b.columnId]);if(!column||column.stage==='won')throw new AppError(400,'Escolha uma etapa aberta. Ganho exige confirmar uma venda.');const contact=randomUUID(),opportunity=randomUUID();await db.query('INSERT INTO crm.contacts(id,name,phone,region) VALUES($1,$2,$3,$4)',[contact,b.name,b.phone,b.region]);await db.query("INSERT INTO crm.opportunities(id,contact_id,title,stage,source,column_id) VALUES($1,$2,'Novo interesse',$3,'Cadastro manual',$4)",[opportunity,contact,column.stage,column.id]);await audit(db,actor.id,'lead.create',opportunity);return {id:opportunity,contactId:contact};});}

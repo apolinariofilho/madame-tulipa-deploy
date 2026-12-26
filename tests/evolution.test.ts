@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeEvolution} from '../packages/contracts/evolution.js';
+const input={event:'messages.upsert',instance:'tulipa',data:{key:{id:'a',remoteJid:'5511999999999@s.whatsapp.net',fromMe:false},pushName:'Cliente',messageTimestamp:1796338800,message:{conversation:'Olá'}}};
+test('Evolution: normaliza timestamp, identidade e texto com deduplicação estável',()=>{const r=normalizeEvolution(input,'tulipa');assert.equal(r?.timestamp,1796338800000);assert.equal(r?.phone,'5511999999999');assert.equal(r?.eventId,'tulipa:upsert:a');assert.equal(r?.text,'Olá');});
+test('Evolution: ignora grupos, status e outra instância',()=>{assert.equal(normalizeEvolution({...input,event:'messages.update'},'tulipa'),null);assert.equal(normalizeEvolution({...input,data:{...input.data,key:{...input.data.key,remoteJid:'123@g.us'}}},'tulipa'),null);assert.throws(()=>normalizeEvolution(input,'outra'));});
+test('Evolution: mídia preserva legenda e não permite download de URL externa',()=>{const r=normalizeEvolution({...input,data:{...input.data,message:{imageMessage:{caption:'Veja o produto',url:'https://untrusted.test/file'}}}},'tulipa');assert.equal(r?.kind,'image');assert.equal(r?.text,'Veja o produto');assert.equal('url' in r!,false);});
+
+test('Evolution: LID usa apenas telefone alternativo explícito e nunca vira telefone por suposição',()=>{const data={...input.data,key:{...input.data.key,remoteJid:'123456789012345@lid',remoteJidAlt:'5511888887777@s.whatsapp.net'}};assert.equal(normalizeEvolution({...input,data},'tulipa')?.phone,'5511888887777');assert.equal(normalizeEvolution({...input,data:{...data,key:{...data.key,remoteJidAlt:null}}},'tulipa'),null);assert.equal(normalizeEvolution({...input,data:{...data,key:{...data.key,remoteJid:'123@g.us'}}},'tulipa'),null);});
+
+test('Evolution: pin válido vira localização para o atendimento; coordenadas inválidas são ignoradas',()=>{const pin=(lat:number,lon:number)=>({...input,data:{...input.data,message:{locationMessage:{degreesLatitude:lat,degreesLongitude:lon}}}});assert.equal(normalizeEvolution(pin(-16.25,-47.95),'tulipa')?.text,'Localização compartilhada: https://maps.google.com/?q=-16.25,-47.95');assert.equal(normalizeEvolution(pin(999,-47.95),'tulipa'),null);});

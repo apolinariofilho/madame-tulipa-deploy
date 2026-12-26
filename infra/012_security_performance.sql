@@ -1,0 +1,11 @@
+CREATE INDEX IF NOT EXISTS contacts_region_owner ON crm.contacts(region,owner_id);
+CREATE INDEX IF NOT EXISTS contacts_created_page ON crm.contacts(created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS opportunities_contact_created ON crm.opportunities(contact_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS sales_contact_page ON crm.sales(contact_id,created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS sale_items_sale ON crm.sale_items(sale_id);
+CREATE INDEX IF NOT EXISTS sessions_expiry_user ON identity.sessions(user_id,expires_at);
+CREATE INDEX IF NOT EXISTS jobs_pending_queue ON integration.jobs(available_at) WHERE state='pending';
+CREATE INDEX IF NOT EXISTS jobs_running_lease ON integration.jobs(lease_until) WHERE state='running';
+CREATE INDEX IF NOT EXISTS outbox_pending_queue ON integration.outbox(created_at) WHERE state='pending';
+CREATE INDEX IF NOT EXISTS outbox_conversation_state ON integration.outbox(conversation_id,state);
+CREATE INDEX IF NOT EXISTS audit_action_record ON ops.audit_events(action,record_id,created_at DESC);

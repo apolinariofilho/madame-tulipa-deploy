@@ -1,0 +1,70 @@
+{
+  "name": "madame-tulipa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n api,web,worker \"npm:dev:api\" \"npm:dev:web\" \"npm:dev:worker\"",
+    "dev:api": "tsx watch apps/api/main.ts",
+    "dev:web": "next dev apps/web -p 3000 -H 127.0.0.1",
+    "dev:worker": "tsx watch apps/worker/main.ts",
+    "migrate": "tsx infra/migrate.ts",
+    "admin": "tsx infra/create-admin.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "next build apps/web",
+    "local": "node infra/local.mjs",
+    "test:integration": "node infra/test-postgres.mjs",
+    "restore:database": "tsx infra/restore-database.ts",
+    "local:production": "node infra/local.mjs --production",
+    "start:production": "node infra/production.mjs",
+    "restore:local": "node --import tsx infra/restore-local.ts",
+    "test:restore": "node --import tsx infra/test-restore-upload.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "argon2": "^0.44.0",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.0.0",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "jszip": "^3.10.1",
+    "multer": "2.5.0",
+    "next": "^16.0.0",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "sharp": "^0.35.6",
+    "undici": "^8.14.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@types/compression": "^1.8.1",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "concurrently": "^9.2.0",
+    "embedded-postgres": "17.7.0-beta.16",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
+  }
+}

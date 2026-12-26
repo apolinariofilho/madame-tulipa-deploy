@@ -1,0 +1,31 @@
+/* Login shares the application's graphite, neutral surfaces and quiet green accent. */
+.login.login-refined{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);min-height:100svh;padding:14px;gap:0;background:#f5f6f7;color:#252d2a}
+.login-refined .login-art.login-art-photo{min-height:calc(100svh - 28px);border:1px solid #ffffff1a;border-radius:22px;background:#302b23;isolation:isolate}
+.login-refined .login-art-photo>img{object-position:50% 50%;animation:login-photo-reveal 1s cubic-bezier(.2,.7,.3,1) both}
+.login-refined .login-art-photo::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff14;background:linear-gradient(180deg,#11181200 65%,#11181220)}
+.login-refined .login-form{position:relative;flex-direction:column;min-width:0;min-height:calc(100svh - 28px);padding:64px 48px 72px;background:radial-gradient(ellipse at 90% 4%,#e6ece75c,transparent 58%),#f5f6f7;border:0;overflow:hidden;color:#252d2a}
+.login-refined .login-box{max-width:384px;animation:login-form-reveal .65s .08s both}
+.login-refined .login-wordmark{display:block;object-fit:contain;object-position:left center;width:156px;height:58px;margin-bottom:42px;mix-blend-mode:multiply}
+.login-refined h1{margin:0 0 30px;font-size:32px;font-weight:600;line-height:1.2;letter-spacing:-.055em;color:#252d2a}
+.login-refined .login-form label{display:block;margin:0 0 9px;font-size:13px;font-weight:500;color:#46514b}
+.login-refined .login-field{position:relative;display:flex;align-items:center;margin-bottom:22px;border:1px solid #dce2de;border-radius:11px;background:#fff;box-shadow:0 1px 2px #253a2f03;transition:border-color .18s,box-shadow .18s}
+.login-refined .login-field:focus-within{border-color:#718e7f;box-shadow:0 0 0 4px #688b7612}
+.login-refined .login-field-symbol{position:absolute;left:15px;display:flex;pointer-events:none;color:#8b9890}
+.login-refined .login-form .login-field input{width:100%;min-width:0;height:52px;margin:0;padding:13px 16px 13px 46px;border:0;border-radius:11px;background:transparent;color:#29352e;font-size:14px;box-shadow:none;outline:none}
+.login-refined .login-field input::placeholder{color:#9ba49f}.login-refined .login-field input[type=password],.login-refined .login-field input[name=password]{padding-right:50px}
+.login-refined .login-password-toggle{position:absolute;right:5px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:transparent;color:#85938a;box-shadow:none}
+.login-refined .login-password-toggle:hover{background:#f1f5f2;color:#34493d}.login-eye-slash{position:absolute;width:23px;height:1.5px;background:currentColor;transform:rotate(-42deg);border:1px solid #fff}
+.login-refined .login-form .login-submit{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:51px;margin-top:28px;padding:13px 18px;border:1px solid #303b35;border-radius:11px;color:#fff;background:linear-gradient(180deg,#424e47,#303b35);box-shadow:inset 0 1px 0 #ffffff15,0 3px 8px #20392a10;font-size:14px;font-weight:550;transition:background .2s,box-shadow .2s}
+.login-refined .login-form .login-submit:hover:not(:disabled){background:linear-gradient(180deg,#35463b,#26372c);border-color:#26372c;box-shadow:0 5px 14px #20392a18}
+.login-refined .login-form button:focus-visible,.login-refined .legal-links a:focus-visible{outline:2px solid #6c8c77;outline-offset:4px}
+.login-refined .login-help{display:block;margin-top:25px;text-align:center;color:#87918a;font-size:11px;line-height:1.6}
+.login-refined .legal-links{position:absolute;bottom:26px;left:24px;right:24px;gap:22px;margin:0;font-size:11px}
+.login-refined .legal-links a{color:#7d8881;text-decoration:none}.login-refined .legal-links a:hover{color:#354c3e;text-decoration:underline;text-underline-offset:4px}
+.login-refined .alert{margin:0 0 18px;padding:12px 14px;border:1px solid #edcece;border-radius:9px;background:#fff6f5;color:#a3413d;font-size:12px;line-height:1.6}
+.login-spinner{width:17px;height:17px;border:2px solid #ffffff40;border-top-color:#fff;border-radius:50%;animation:login-spin .7s linear infinite}
+@keyframes login-form-reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes login-photo-reveal{from{opacity:.7;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
+@keyframes login-spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.login.login-refined{grid-template-columns:minmax(0,.9fr) minmax(0,1fr)}.login-refined .login-form{padding:48px 30px 80px}}
+@media(max-width:640px){.login.login-refined{display:flex;flex-direction:column;padding:10px;min-height:100svh}.login-refined .login-art.login-art-photo{height:26svh;min-height:170px;max-height:245px;flex:none;border-radius:16px}.login-refined .login-art-photo>img{object-position:center 43%}.login-refined .login-form{flex:1;min-height:0;padding:30px 22px 20px;overflow:visible;justify-content:flex-start}.login-refined .login-wordmark{width:125px;height:45px;margin-bottom:24px}.login-refined h1{font-size:28px;margin-bottom:24px}.login-refined .login-box{width:100%;max-width:384px}.login-refined .legal-links{position:static;margin-top:auto;padding-top:38px;padding-bottom:8px;flex:none;gap:22px}.login-refined .login-help{margin-top:21px}}
+@media(prefers-reduced-motion:reduce){.login-refined .login-box,.login-refined .login-art-photo>img{animation:none}.login-refined .login-spinner{animation:none;border-color:#fff}.login-refined *{transition:none!important}}

@@ -1,0 +1,4 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseAttachment,MAX_ATTACHMENT} from '../apps/api/attachments.js';
+test('anexos validam conteúdo tamanho e nome sem aceitar conteúdo executável',()=>{const data=Buffer.from('%PDF-1.4\nDocumento\n%%EOF').toString('base64');const file=parseAttachment({name:'../proposta.pdf',mime:'application/pdf',data});assert.equal(file.name,'proposta.pdf');assert.equal(file.kind,'document');assert.equal(file.bytes.toString('base64'),data);assert.throws(()=>parseAttachment({name:'foto.jpg',mime:'image/jpeg',data}));assert.throws(()=>parseAttachment({name:'pagina.html',mime:'text/html',data}));assert.throws(()=>parseAttachment({name:'arquivo.pdf',mime:'application/pdf',data:'!!!!'}));assert.throws(()=>parseAttachment({name:'grande.txt',mime:'text/plain',data:Buffer.alloc(MAX_ATTACHMENT+1).toString('base64')}));});

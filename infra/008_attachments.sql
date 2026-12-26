@@ -1,0 +1,1 @@
+CREATE TABLE messaging.attachments(message_id uuid PRIMARY KEY REFERENCES messaging.messages(id),name text NOT NULL,mime text NOT NULL,kind text NOT NULL CHECK(kind IN('image','video','audio','document')),size int NOT NULL CHECK(size BETWEEN 1 AND 10485760),data bytea NOT NULL,CHECK(octet_length(data)=size));
