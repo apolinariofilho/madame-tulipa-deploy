@@ -35,7 +35,7 @@ import {analytics} from './analytics.js';
 import {columns,defaultColumn,createColumn,renameColumn,removeColumn,moveOpportunity} from './pipeline.js';
 import {updateUser,deleteUser} from './admin-users.js';
 import {listInstances,selectInstance,createInstance,instanceQR,instanceState,channelAction} from './evolution-admin.js';
-import {listBackups,makeBackup,backupDownload,backupBundleDownload,keyDownload} from './backups.js';
+import {listBackups,deleteFailedBackup,makeBackup,backupDownload,backupBundleDownload,keyDownload} from './backups.js';
 import {configuration,saveConsultant,archiveConfiguration,saveAI,saveReference} from './configuration.js';
 import {contactAvatar} from './contact-avatar.js';
 import {sendAttachment,downloadAttachment} from './attachments.js';
@@ -167,6 +167,7 @@ server.post('/api/backups/restore/prepare',route(async(q,r)=>r.json(await prepar
 server.post('/api/backups/restore/confirm',route(async(q,r)=>r.json(await confirmRestore(q.actor,q.body))));
 server.post('/api/backups/restore/resume',route(async(q,r)=>r.json(await resumeRecovery(q.actor,q.body))));
 server.post('/api/backups',route(async(q,r)=>{r.json(await makeBackup(q.actor));}));
+server.delete('/api/backups/:id',route(async(q,r)=>{r.json(await deleteFailedBackup(q.actor,q.params.id));}));
 server.get('/api/backups/recovery-key',route(async(q,r)=>{const key=await keyDownload(q.actor);r.setHeader('Content-Disposition','attachment; filename="madame-tulipa-recovery.key"');r.type('application/octet-stream').send(key);}));
 server.get('/api/backups/:id/download',route(async(q,r)=>{const id=uuid.parse(q.params.id),path=await backupDownload(q.actor,id);r.download(path,'madame-tulipa-'+id+'.mtbackup',{dotfiles:'allow'});}));
 server.get('/api/backups/:id/download-bundle',route(async(q,r)=>{const id=uuid.parse(q.params.id),path=await backupBundleDownload(q.actor,id);r.download(path,'madame-tulipa-'+id+'.zip',{dotfiles:'allow',headers:{'Content-Type':'application/zip'}},error=>{void unlink(path).catch(()=>{});if(error&&!r.headersSent)r.status(500).json({error:'Download indisponível.'});});}));
