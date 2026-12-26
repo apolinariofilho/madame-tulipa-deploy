@@ -32,7 +32,22 @@ export async function prepareRestore(actor:Actor,req:any,res:any){
  const id=randomUUID(),dir=join(folder(),id);await mkdir(dir,{mode:0o700});
  const upload=multer({storage:multer.diskStorage({destination:(_q:any,_f:any,cb:any)=>cb(null,dir),filename:(_q:any,f:any,cb:any)=>cb(null,f.fieldname)}),limits:{files:2,fileSize:512*1024*1024,fields:0,parts:2},fileFilter:(_q:any,f:any,cb:any)=>cb(null,['backup','key'].includes(f.fieldname))}).fields([{name:'backup',maxCount:1},{name:'key',maxCount:1}]);
  try{await new Promise<void>((done,reject)=>upload(req,res,(error:unknown)=>error?reject(error):done()));if(!req.files?.backup?.[0]||!req.files?.key?.[0])throw new AppError(400,'Selecione o backup e a chave de recuperação.');await chmod(join(dir,'key'),0o600);const key=await readFile(join(dir,'key'));if(key.length!==32)throw new AppError(400,'Chave de recuperação inválida.');const counts=await verifySnapshot(join(dir,'backup'),key);let manifest:any=null,settings=false;for await(const record of readSnapshot(join(dir,'backup'),key)){if(record.kind==='manifest')manifest=record;if(record.kind==='settings')settings=true;}
- const migrations=await migrationManifest();if(!Array.isArray(manifest?.migrations)||JSON.stringify(manifest.migrations)!==JSON.stringify(migrations.slice(0,manifest.migrations.length)))throw new AppError(400,'Este backup exige outra versão do sistema.');
+ const migrations=await migrationManifest();
+ const expected=Array.isArray(manifest?.migrations)?manifest.migrations:null;
+ const installed=expected?migrations.slice(0,expected.length):null;
+ if(!expected||JSON.stringify(expected)!==JSON.stringify(installed)){
+  let mismatchIndex=-1;
+  if(expected&&installed){
+   const limit=Math.max(expected.length,installed.length);
+   for(let i=0;i<limit;i++){
+    if(JSON.stringify(expected[i])!==JSON.stringify(installed[i])){mismatchIndex=i;break;}
+   }
+  }
+  const expectedName=expected&&mismatchIndex>=0&&typeof expected[mismatchIndex]?.name==='string'?expected[mismatchIndex].name:null;
+  const installedName=installed&&mismatchIndex>=0&&typeof installed[mismatchIndex]?.name==='string'?installed[mismatchIndex].name:null;
+  console.warn(JSON.stringify({event:'backup.restore-version-mismatch',index:mismatchIndex,expectedName,installedName}));
+  throw new AppError(400,'Este backup exige outra versão do sistema.');
+ }
  if((counts['identity.users']||0)<1)throw new AppError(400,'O backup não contém usuários para acessar o sistema.');
  const preview={id,actor:actor.id,expires:Date.now()+30*60000,checksum:await checksum(join(dir,'backup')),createdAt:manifest.createdAt,settings,counts};await writeFile(join(dir,'preview.json'),JSON.stringify(preview),{flag:'wx',mode:0o600});return {id,createdAt:preview.createdAt,settings,counts};
  }catch(e){await clearFiles(dir);if(e instanceof AppError)throw e;throw new AppError(400,'Backup ou chave inválidos. Nenhuma informação foi alterada.');}
