@@ -11,11 +11,11 @@ async function recoveryKey(){const dir=directory();await mkdir(dir,{recursive:tr
 export async function listBackups(actor:Actor){privileged(actor);const rows=(await pool.query('SELECT id,status,manifest,verified_at,created_at FROM ops.backup_runs ORDER BY created_at DESC LIMIT 50')).rows;
  return Promise.all(rows.map(async r=>{let available=false;try{available=r.status==='completed'&&!!r.verified_at&&!!(await stat(join(directory(),uuid.parse(r.id)+'.mtbackup'))).isFile();}catch{}return {id:r.id,status:r.status,createdAt:r.created_at,verifiedAt:r.verified_at,bytes:r.manifest?.bytes||null,checksum:r.manifest?.sha256||null,scope:r.manifest?.scope||'application-database',available};}));}
 export async function makeBackup(actor:Actor){
- privileged(actor,true);if(!process.env.BACKUP_DATABASE_URL)throw new AppError(409,'Credencial de leitura do backup não configurada no servidor.');
+ privileged(actor,true);const snapshotConnection=process.env.BACKUP_DATABASE_URL||process.env.RESTORE_DATABASE_URL||process.env.DATABASE_URL;if(!snapshotConnection)throw new AppError(409,'Credencial de leitura do backup não configurada no servidor.');
  const id=randomUUID(),path=join(directory(),id+'.mtbackup');const db=await pool.connect();let acquired=false;
  try{acquired=!!(await db.query('SELECT pg_try_advisory_lock(1957402) locked')).rows[0].locked;if(!acquired)throw new AppError(409,'Já existe um backup em execução.');
  const key=await recoveryKey();await db.query("INSERT INTO ops.backup_runs(id,status) VALUES($1,'running')",[id]);
- try{const result=await createSnapshot(path,key,process.env.BACKUP_DATABASE_URL);await verifySnapshot(path,key);const sha256=await checksum(path),bytes=(await stat(path)).size;
+ try{const result=await createSnapshot(path,key,snapshotConnection);await verifySnapshot(path,key);const sha256=await checksum(path),bytes=(await stat(path)).size;
   await db.query("UPDATE ops.backup_runs SET status='completed',verified_at=now(),manifest=$2 WHERE id=$1",[id,JSON.stringify({scope:'application-full',format:2,encryption:'AES-256-GCM',sha256,bytes,counts:result.counts})]);await audit(db,actor.id,'backup.create',id,{sha256,bytes});return {id,bytes,sha256};
  }catch{await db.query("UPDATE ops.backup_runs SET status='failed',manifest=$2 WHERE id=$1",[id,JSON.stringify({error:'BACKUP_FAILED'})]);await unlink(path).catch(()=>{});throw new AppError(500,'Backup não concluído. Nenhuma cópia foi marcada como válida.');}
  }finally{if(acquired)await db.query('SELECT pg_advisory_unlock(1957402)').catch(()=>{});db.release();}
