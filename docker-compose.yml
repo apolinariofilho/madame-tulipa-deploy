@@ -14,7 +14,9 @@ services:
       timeout: 5s
       retries: 20
   app:
-    build: .
+    build:
+      context: https://github.com/apolinariofilho/madame-tulipa-deploy.git#main
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       database:
