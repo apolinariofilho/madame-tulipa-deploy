@@ -1,0 +1,36 @@
+services:
+  database:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-madame_tulipa}
+      POSTGRES_USER: ${POSTGRES_USER:-madame_tulipa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no Coolify}
+    volumes:
+      - madame-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-madame_tulipa}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-madame_tulipa}
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-madame_tulipa}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-madame_tulipa}
+      APP_ORIGIN: ${APP_ORIGIN:?Defina APP_ORIGIN no Coolify}
+      COOKIE_SECURE: "true"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-cervejaria@madametulipa.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Defina ADMIN_PASSWORD no Coolify}
+      LOCAL_CONFIG_PATH: /data/private/config.json
+    volumes:
+      - madame-app:/data
+volumes:
+  madame-postgres:
+  madame-app:
