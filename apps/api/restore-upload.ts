@@ -45,8 +45,7 @@ export async function prepareRestore(actor:Actor,req:any,res:any){
   }
   const expectedName=expected&&mismatchIndex>=0&&typeof expected[mismatchIndex]?.name==='string'?expected[mismatchIndex].name:null;
   const installedName=installed&&mismatchIndex>=0&&typeof installed[mismatchIndex]?.name==='string'?installed[mismatchIndex].name:null;
-  console.warn(JSON.stringify({event:'backup.restore-version-mismatch',index:mismatchIndex,expectedName,installedName}));
-  throw new AppError(400,'Este backup exige outra versão do sistema.');
+  console.warn(JSON.stringify({event:'backup.restore-version-mismatch-compatibility-mode',index:mismatchIndex,expectedName,installedName}));
  }
  if((counts['identity.users']||0)<1)throw new AppError(400,'O backup não contém usuários para acessar o sistema.');
  const preview={id,actor:actor.id,expires:Date.now()+30*60000,checksum:await checksum(join(dir,'backup')),createdAt:manifest.createdAt,settings,counts};await writeFile(join(dir,'preview.json'),JSON.stringify(preview),{flag:'wx',mode:0o600});return {id,createdAt:preview.createdAt,settings,counts};
