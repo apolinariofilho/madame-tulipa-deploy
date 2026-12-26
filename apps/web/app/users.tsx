@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
+import {UserAvatarFace} from './user-avatar-picker';
 type Row=Record<string,any>;
 type API=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Action='create'|'details'|'password'|'profile';
@@ -36,7 +37,7 @@ export default function Users({api,me}:{api:API;me:Row}){
   {error&&!editing&&!deleting&&<div className="alert" role="alert">{error}</div>}
   {notice&&<div className="notice" role="status">{notice}<button aria-label="Fechar confirmação" onClick={()=>setNotice('')}>×</button></div>}
   <div className="table-card users-table"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Situação</th>{me.role==='admin'&&me.permissions?.users.edit!==false&&<th>Ações</th>}</tr></thead><tbody>{users.map(u=><tr key={u.id}>
-   <td><div className="person"><span className="avatar">{u.name.slice(0,2).toUpperCase()}</span><div><strong>{u.name}</strong><small className="block">{u.email}</small></div></div></td>
+   <td><div className="person"><UserAvatarFace name={u.name} avatar={u.avatar||''}/><div><strong>{u.name}</strong><small className="block">{u.email}</small></div></div></td>
    <td>{roles[u.role]}</td><td><span className={'badge '+(u.active===false?'closed':'')}>{u.active===false?'Bloqueado':'Ativo'}</span></td>
    {me.role==='admin'&&me.permissions?.users.edit!==false&&<td><div className="inline-actions"><button className="icon-button" title="Editar dados" aria-label={`Editar dados de ${u.name}`} onClick={()=>open(u,'details')}><ActionIcon kind="details"/></button><button className="icon-button" title="Alterar senha" aria-label={`Alterar senha de ${u.name}`} onClick={()=>open(u,'password')}><ActionIcon kind="password"/></button>{u.id!==me.id&&<><button className="icon-button" title="Alterar perfil" aria-label={`Alterar perfil de ${u.name}`} onClick={()=>open(u,'profile')}><ActionIcon kind="profile"/></button><button className="icon-button danger" title="Excluir usuário" aria-label={`Excluir ${u.name}`} onClick={()=>{setError('');setDeleting(u);}}><ActionIcon kind="delete"/></button></>}</div></td>}
   </tr>)}</tbody></table>{loading&&<div className="empty">Carregando usuários…</div>}</div>
