@@ -25,7 +25,7 @@ export function prepareCommercialQuestion(body:string,flow:ReturnType<typeof com
  if(isLoanRequest(messages.filter(message=>message.author==='client').at(-1)?.body||'')&&flow.draft.data.loanRequest)return {text:body,human:false};
  const field=questionDetail(body);if(!field)return {text:body,human:false};
  // The model can phrase the question naturally, but the choice list must not disappear.
- if(field==='eventType'&&!flow.draft.data.eventType)body=formatEventOptions(body);
+ 
  const scope=(q:string)=>field==='siteContactName'&&/sera voce|voce mesmo|voce mesma/.test(normalized(q))?'siteContactName:self':field==='date'&&containsDate(flow.draft.data.date||'')&&!containsTime(flow.draft.data.date||'')&&/^(que horas|ja anotei o dia)|falta so o horario/.test(normalized(q))?'date:hour':field;
  const key=scope(body),stored=flow.draft.data.questionAttempts||{};
  const historical=messages.filter(m=>m.author==='ai'&&questionDetail(m.body)===field&&scope(m.body)===key&&!/confir|resumo/i.test(m.body)).length;
