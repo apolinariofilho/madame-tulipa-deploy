@@ -1,7 +1,7 @@
 import {activeProvider} from './ai-providers.js';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
-import {pool,tx,audit} from './db.js';
+import {pool,tx,audit,lock} from './db.js';
 import {privileged,AppError,uuid} from './service.js';
 import type {Actor} from '../../packages/contracts/domain.js';
 const consultant=z.object({name:z.string().trim().min(2).max(120),region:z.string().trim().min(2).max(100),phone:z.string().regex(/^\d{8,15}$/)}).strict();
@@ -11,4 +11,15 @@ export async function archiveConfiguration(actor:Actor,kind:'products'|'consulta
 export async function saveAI(actor:Actor,raw:unknown){privileged(actor,true);const b=z.object({enabled:z.boolean(),greeting:z.string().trim().min(5).max(1000)}).strict().parse(raw);await tx(async db=>{await db.query("UPDATE ops.ai_preferences SET enabled=$1,greeting=$2 WHERE id='assistant'",[b.enabled,b.greeting]);await audit(db,actor.id,'ai.preferences','assistant',{enabled:b.enabled});});return {ok:true};}
 
 const priceReference=z.object({name:z.string().trim().min(2).max(120),region:z.string().trim().min(2).max(100),price:z.number().positive().max(99999999),consultantName:z.string().trim().max(120),consultantPhone:z.string().regex(/^\d{8,15}$/)}).strict();
+const referenceBatch=z.object({rows:z.array(priceReference.extend({id:z.string().uuid().optional(),version:z.number().int().positive().optional()}).strict()).min(1).max(500)}).strict();
+export async function saveReferenceBatch(actor:Actor,raw:unknown){
+ privileged(actor);const {rows}=referenceBatch.parse(raw);
+ const ids=rows.flatMap(row=>row.id?[row.id]:[]);if(new Set(ids).size!==ids.length)throw new AppError(400,'Um cadastro foi enviado mais de uma vez.');
+ try{return await tx(async db=>{await lock(db,'commercial-references');const saved:string[]=[];
+  for(const row of rows){const key=row.id||randomUUID();if(row.id){if(!row.version)throw new AppError(400,'Atualize a tabela antes de salvar.');const result=await db.query('UPDATE crm.products SET name=$2,region=$3,price=$4,consultant_name=$5,consultant_phone=$6,version=version+1 WHERE id=$1 AND active AND version=$7',[key,row.name,row.region,row.price.toFixed(2),row.consultantName,row.consultantPhone,row.version]);if(!result.rowCount)throw new AppError(409,'Este cadastro foi alterado por outra pessoa. Reabra a tabela para conferir antes de salvar.');}
+   else await db.query('INSERT INTO crm.products(id,name,region,price,consultant_name,consultant_phone) VALUES($1,$2,$3,$4,$5,$6)',[key,row.name,row.region,row.price.toFixed(2),row.consultantName,row.consultantPhone]);
+   await audit(db,actor.id,'reference.save',key);saved.push(key);
+  }return {ok:true,ids:saved};
+ });}catch(error){if((error as {code?:string}).code==='23505')throw new AppError(409,'Já existe um preço para este produto nesta região. Edite a linha existente ou escolha outro produto/região.');throw error;}
+}
 export async function saveReference(actor:Actor,id:string|null,raw:unknown){privileged(actor);const b=priceReference.parse(raw);return tx(async db=>{const key=id?uuid.parse(id):randomUUID();if(id){const result=await db.query('UPDATE crm.products SET name=$2,region=$3,price=$4,consultant_name=$5,consultant_phone=$6,version=version+1 WHERE id=$1 AND active',[key,b.name,b.region,b.price.toFixed(2),b.consultantName,b.consultantPhone]);if(!result.rowCount)throw new AppError(404,'Referência não encontrada.');}else await db.query('INSERT INTO crm.products(id,name,region,price,consultant_name,consultant_phone) VALUES($1,$2,$3,$4,$5,$6)',[key,b.name,b.region,b.price.toFixed(2),b.consultantName,b.consultantPhone]);await audit(db,actor.id,'reference.save',key);return {id:key};});}

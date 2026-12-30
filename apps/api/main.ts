@@ -37,7 +37,7 @@ import {columns,defaultColumn,createColumn,renameColumn,removeColumn,moveOpportu
 import {updateUser,deleteUser} from './admin-users.js';
 import {listInstances,selectInstance,createInstance,instanceQR,instanceState,channelAction} from './evolution-admin.js';
 import {listBackups,deleteFailedBackup,makeBackup,backupDownload,backupBundleDownload,keyDownload} from './backups.js';
-import {configuration,saveConsultant,archiveConfiguration,saveAI,saveReference} from './configuration.js';
+import {configuration,saveConsultant,archiveConfiguration,saveAI,saveReference,saveReferenceBatch} from './configuration.js';
 import {contactAvatar} from './contact-avatar.js';
 import {sendAttachment,downloadAttachment} from './attachments.js';
 import {contactOrders,saveContactLocation} from './contact-orders.js';
@@ -95,6 +95,7 @@ server.get('/api/notifications',route(async(q,r)=>r.json(await unreadConversatio
 server.post('/api/conversations/:id/read',route(async(q,r)=>r.json(await markConversationRead(q.actor,String(q.params.id),q.body))));
 server.patch('/api/me/avatar',route(async(q,r)=>r.json(await saveUserAvatar(q.actor,q.body))));
 server.get('/api/me',route(async(q,r)=>{const {permissionGranted,permissionModule,...actor}=q.actor;r.json({...actor,avatar:await userAvatar(q.actor.id),csrf:q.csrf});}));
+server.post('/api/configuration/references/batch',route(async(q,r)=>{r.json(await saveReferenceBatch(q.actor,q.body));}));
 server.post('/api/configuration/references',route(async(q,r)=>{r.json(await saveReference(q.actor,null,q.body));}));
 server.patch('/api/configuration/references/:id',route(async(q,r)=>{r.json(await saveReference(q.actor,String(q.params.id),q.body));}));
 server.get('/api/agents',route(async(q,r)=>r.json(await listAgents(q.actor))));

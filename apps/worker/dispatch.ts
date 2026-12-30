@@ -8,7 +8,7 @@ export async function dispatch(humanOnly=false){
  if(process.env.EVOLUTION_DISABLED==='true')return false;
  if(process.env.ENABLE_EXTERNAL_SENDS!=='true'||!process.env.EVOLUTION_URL||!process.env.EVOLUTION_API_KEY)return false;
  const available=await sendingInstanceNames();if(!available.length)return false;
- const {rows:[candidate]}=await pool.query("SELECT o.id,o.conversation_id FROM integration.outbox o JOIN messaging.messages outgoing ON outgoing.id=o.message_id WHERE o.state='pending' AND EXISTS(SELECT 1 FROM attendance.conversations route WHERE route.id=o.conversation_id AND route.channel_instance=ANY($2::text[])) AND ($1::boolean=false OR outgoing.author='agent') AND NOT EXISTS(SELECT 1 FROM integration.outbox uncertain WHERE uncertain.conversation_id=o.conversation_id AND uncertain.state='uncertain') ORDER BY o.created_at LIMIT 1",[humanOnly,available]);if(!candidate)return false;
+ const {rows:[candidate]}=await pool.query("SELECT o.id,o.conversation_id FROM integration.outbox o JOIN messaging.messages outgoing ON outgoing.id=o.message_id WHERE o.state='pending' AND o.available_at<=now() AND EXISTS(SELECT 1 FROM attendance.conversations route WHERE route.id=o.conversation_id AND route.channel_instance=ANY($2::text[])) AND ($1::boolean=false OR outgoing.author='agent') AND NOT EXISTS(SELECT 1 FROM integration.outbox uncertain WHERE uncertain.conversation_id=o.conversation_id AND uncertain.state='uncertain') ORDER BY o.created_at LIMIT 1",[humanOnly,available]);if(!candidate)return false;
  const instance=await conversationInstance(candidate.conversation_id);if(!(await enabledInstanceNames()).includes(instance))return false;
  const db=await pool.connect();let locked=false;let agentLocked=false;
  try{
