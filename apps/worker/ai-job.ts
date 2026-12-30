@@ -29,7 +29,7 @@ export async function aiJob(){
  let messages=(await pool.query("SELECT id,author,body,kind,created_at FROM messaging.messages WHERE cycle_id=$1 AND author<>'note' AND (length(trim(body))>0 OR kind<>'text') ORDER BY created_at DESC LIMIT $2",[job.cycle_id,COMMERCIAL_HISTORY_LIMIT])).rows.reverse();
  const catalog=(await pool.query('SELECT id,name,region,price,consultant_name,consultant_phone FROM crm.products WHERE active')).rows;
  const prefs=(await pool.query("SELECT enabled,greeting FROM ops.ai_preferences WHERE id='assistant'")).rows[0];
- const agent=await activeChannelAgent();
+ const agent=await activeChannelAgent(pool,c.channel_instance);
  if(!agent){await pool.query("UPDATE integration.jobs SET state='cancelled',lease_token=NULL WHERE id=$1 AND lease_token=$2",[job.id,job.lease_token]);return true;}
  const configuredAgent=agent.config;
  const responseConfig=configuredAgent;
@@ -62,7 +62,7 @@ export async function aiJob(){
  }
  await tx(async db=>{await lock(db,'ai-agents');await lock(db,c.id);const current=(await db.query('SELECT * FROM attendance.conversations WHERE id=$1 FOR UPDATE',[c.id])).rows[0];const lease=(await db.query("SELECT 1 FROM integration.jobs WHERE id=$1 AND lease_token=$2 AND state='running' AND lease_until>now() FOR UPDATE",[job.id,job.lease_token])).rowCount;
  if(!lease)return;
- const liveAgent=await activeChannelAgent(db);
+ const liveAgent=await activeChannelAgent(db,c.channel_instance);
  if(!liveAgent||liveAgent.id!==agent.id||new Date(liveAgent.updated_at).getTime()!==new Date(agent.updated_at).getTime()){await db.query("UPDATE integration.jobs SET state=$2,lease_token=NULL,lease_until=NULL,available_at=now() WHERE id=$1",[job.id,liveAgent&&current.state==='ai'&&current.state_version===job.version&&current.active_cycle_id===job.cycle_id?'pending':'cancelled']);return;}
  const last=(await db.query("SELECT id FROM messaging.messages WHERE cycle_id=$1 AND author='client' ORDER BY created_at DESC LIMIT 1",[job.cycle_id])).rows[0];
  if(current.state!=='ai'||current.state_version!==job.version||current.active_cycle_id!==job.cycle_id||last?.id!==job.input_id){await db.query("UPDATE integration.jobs SET state='cancelled' WHERE id=$1",[job.id]);return;}

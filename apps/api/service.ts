@@ -1,3 +1,4 @@
+import {enabledInstanceNames} from './channel-routing.js';
 import {erasedMessage} from './delete-contact.js';
 import {captureLocation} from './conversation-location.js';
 import {advanceCRM,conversationStage} from './crm-automation.js';
@@ -33,14 +34,16 @@ export async function transition(actor:Actor,id:string,body:unknown,key:string){
 }
 export async function inbound(raw:unknown){
  const b=z.object({eventId:z.string().min(1).max(200),messageId:z.string().min(1).max(200),phone:z.string().regex(/^\+?\d{8,15}$/),name:z.string().max(120).optional(),text:z.string().max(10000),timestamp:z.number().int().positive(),fromMe:z.boolean().default(false),historical:z.boolean().default(false),kind:z.enum(['text','audio','image','video','document']).default('text')}).strict().parse(raw);
+ const instance=b.messageId.includes(':')?b.messageId.split(':')[0]:process.env.EVOLUTION_INSTANCE||'';
+ if(instance&&!(await enabledInstanceNames()).includes(instance))return {ignored:true};
  return tx(async db=>{await lock(db,'active-channel');if(await erasedMessage(db,b.phone,b.timestamp))return {ignored:true};const {rowCount}=await db.query('INSERT INTO integration.webhook_events(id,payload) VALUES($1,$2) ON CONFLICT DO NOTHING',[b.eventId,JSON.stringify(b)]);if(!rowCount)return {duplicate:true};
  // Echoes and historical sync never create a new cycle or trigger AI.
  if(!freshInbound(b))return {ignored:true};
  await lock(db,b.phone.replace(/^\+/,''));
  const external='whatsapp:'+b.messageId;if((await db.query('SELECT 1 FROM messaging.messages WHERE external_id=$1',[external])).rowCount)return {duplicate:true};
  const {rows:[contact]}=await db.query('INSERT INTO crm.contacts(id,name,phone) VALUES($1,$2,$3) ON CONFLICT(phone) DO UPDATE SET phone=EXCLUDED.phone RETURNING *',[randomUUID(),b.name||b.phone,b.phone.replace(/^\+/, '')]);
- let {rows:[c]}=await db.query('SELECT * FROM attendance.conversations WHERE contact_id=$1',[contact.id]);
- if(!c){const cid=randomUUID(),cycle=randomUUID();await db.query('INSERT INTO attendance.conversations(id,contact_id) VALUES($1,$2)',[cid,contact.id]);await db.query('INSERT INTO attendance.cycles(id,conversation_id) VALUES($1,$2)',[cycle,cid]);await db.query('UPDATE attendance.conversations SET active_cycle_id=$2 WHERE id=$1',[cid,cycle]);c={id:cid,active_cycle_id:cycle,state:'ai',state_version:1};await db.query("INSERT INTO crm.opportunities(id,contact_id,title,stage,column_id) VALUES($1,$2,$3,'new',$4)",[randomUUID(),contact.id,'Novo interesse',await defaultColumn(db)]);}
+ let {rows:[c]}=await db.query('SELECT * FROM attendance.conversations WHERE contact_id=$1 AND channel_instance IS NOT DISTINCT FROM $2',[contact.id,instance||null]);
+ if(!c){const cid=randomUUID(),cycle=randomUUID();await db.query('INSERT INTO attendance.conversations(id,contact_id,channel_instance) VALUES($1,$2,$3)',[cid,contact.id,instance||null]);await db.query('INSERT INTO attendance.cycles(id,conversation_id) VALUES($1,$2)',[cycle,cid]);await db.query('UPDATE attendance.conversations SET active_cycle_id=$2 WHERE id=$1',[cid,cycle]);c={id:cid,active_cycle_id:cycle,state:'ai',state_version:1};await db.query("INSERT INTO crm.opportunities(id,contact_id,title,stage,column_id) VALUES($1,$2,$3,'new',$4)",[randomUUID(),contact.id,'Novo interesse',await defaultColumn(db)]);}
  await lock(db,c.id);
  // Re-read after coordination with human transitions and dispatch.
  c=(await db.query('SELECT * FROM attendance.conversations WHERE id=$1 FOR UPDATE',[c.id])).rows[0];

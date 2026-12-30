@@ -1,3 +1,4 @@
+import {conversationInstance} from '../api/channel-routing.js';
 import {pool,tx,lock,audit} from '../api/db.js';
 import {moveToCoverageReview} from '../api/coverage-review.js';
 import {activeChannelAgent} from '../api/channel-agent.js';
@@ -11,7 +12,7 @@ export async function queueStalledReviews(force=false){
  for(const candidate of candidates)await tx(async db=>{
   await lock(db,'ai-agents');await lock(db,candidate.conversation_id);
   const r=(await db.query(`SELECT r.* ${joined} WHERE r.id=$1 AND ${eligible} AND NOT EXISTS(SELECT 1 FROM integration.jobs j WHERE j.conversation_id=c.id AND j.state IN('pending','running')) FOR UPDATE OF r`,[candidate.id])).rows[0];if(!r)return;
-  const agent=await activeChannelAgent(db);if(!agent||agent.id!==r.agent_id)return;
+  const agent=await activeChannelAgent(db,await conversationInstance(r.conversation_id,db));if(!agent||agent.id!==r.agent_id)return;
   const messages=(await db.query("SELECT author,body FROM (SELECT author,body,created_at FROM messaging.messages WHERE cycle_id=$1 ORDER BY created_at DESC LIMIT 24) h ORDER BY created_at",[r.cycle_id])).rows;
   const draft=reviewDraft(r,'missing_location','',messages);
   await db.query("UPDATE crm.commercial_requests SET phase='review',data=$2,dispatch_state='pending',updated_at=now() WHERE id=$1",[r.id,draft.data]);

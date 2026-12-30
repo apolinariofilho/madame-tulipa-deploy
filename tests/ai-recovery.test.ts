@@ -12,7 +12,7 @@ import {join} from 'node:path';
 
 async function setup(){const db=new PGlite();await db.exec(`
 CREATE SCHEMA integration;CREATE SCHEMA attendance;CREATE SCHEMA messaging;CREATE SCHEMA ops;
-CREATE TABLE attendance.conversations(id text PRIMARY KEY,state text,state_version int,active_cycle_id text);
+CREATE TABLE attendance.conversations(id text PRIMARY KEY,state text,state_version int,active_cycle_id text,channel_instance text DEFAULT 'madame');
 CREATE TABLE messaging.messages(id text PRIMARY KEY,cycle_id text,author text,status text,created_at timestamptz DEFAULT now());
 CREATE TABLE integration.jobs(id text PRIMARY KEY,conversation_id text,cycle_id text,version int,input_id text,state text,attempts int,lease_token text,lease_until timestamptz,last_error text,available_at timestamptz DEFAULT now());
 CREATE TABLE integration.outbox(conversation_id text,state text);
@@ -21,7 +21,7 @@ CREATE TABLE ops.audit_events(id text,actor_id text,action text,record_id text,d
 INSERT INTO ops.ai_agents VALUES(true,NULL,'{"provider":"deepseek","channels":["madame"]}');
 `);return db;}
 async function seed(db:PGlite,id:string,state='ai',jobState='running'){
- await db.query('INSERT INTO attendance.conversations VALUES($1,$2,7,$1)',[id,state]);
+ await db.query('INSERT INTO attendance.conversations(id,state,state_version,active_cycle_id) VALUES($1,$2,7,$1)',[id,state]);
  await db.query("INSERT INTO messaging.messages(id,cycle_id,author,status) VALUES($1,$1,'client','received')",[id]);
  await db.query("INSERT INTO integration.jobs(id,conversation_id,cycle_id,version,input_id,state,attempts,lease_token,last_error) VALUES($1,$1,$1,7,$1,$2,3,'lease','AI_UNAVAILABLE')",[id,jobState]);
 }

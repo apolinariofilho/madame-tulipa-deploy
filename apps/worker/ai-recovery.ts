@@ -14,14 +14,14 @@ export async function retryAIJob(db:DB,id:string,token:string,error:unknown){
 
 /** Only wake the newest unanswered AI request; never replay restored, manual or uncertain sends. */
 export async function wakeConfiguredAIJobs(providers:string[],db:DB=pool){
- if(!providers.length||!process.env.EVOLUTION_INSTANCE)return 0;
+ if(!providers.length)return 0;
  const result=await db.query(`UPDATE integration.jobs j SET state='pending',attempts=0,available_at=now(),lease_token=NULL,lease_until=NULL
  FROM attendance.conversations c,messaging.messages input
  WHERE j.conversation_id=c.id AND input.id=j.input_id AND c.state='ai' AND c.state_version=j.version AND c.active_cycle_id=j.cycle_id
- AND j.state IN('pending','failed') AND j.last_error LIKE 'AI_%' AND ($3::timestamptz IS NULL OR input.created_at>=$3::timestamptz)
- AND EXISTS(SELECT 1 FROM ops.ai_agents a WHERE a.active AND a.deleted_at IS NULL AND a.config->'channels' ? $1 AND a.config->>'provider'=ANY($2::text[]))
+ AND j.state IN('pending','failed') AND j.last_error LIKE 'AI_%' AND ($2::timestamptz IS NULL OR input.created_at>=$2::timestamptz)
+ AND EXISTS(SELECT 1 FROM ops.ai_agents a WHERE a.active AND a.deleted_at IS NULL AND a.config->'channels' ? c.channel_instance AND a.config->>'provider'=ANY($1::text[]))
  AND NOT EXISTS(SELECT 1 FROM messaging.messages newer WHERE newer.cycle_id=j.cycle_id AND newer.author='client' AND newer.created_at>input.created_at)
  AND NOT EXISTS(SELECT 1 FROM messaging.messages reply WHERE reply.cycle_id=j.cycle_id AND reply.author IN('agent','ai') AND reply.status NOT IN('cancelled','failed') AND reply.created_at>=input.created_at)
- AND NOT EXISTS(SELECT 1 FROM integration.outbox o WHERE o.conversation_id=c.id AND o.state='uncertain')`,[process.env.EVOLUTION_INSTANCE,providers,process.env.APP_RESTORED_AT&&Number.isFinite(Date.parse(process.env.APP_RESTORED_AT))?process.env.APP_RESTORED_AT:null]);
+ AND NOT EXISTS(SELECT 1 FROM integration.outbox o WHERE o.conversation_id=c.id AND o.state='uncertain')`,[providers,process.env.APP_RESTORED_AT&&Number.isFinite(Date.parse(process.env.APP_RESTORED_AT))?process.env.APP_RESTORED_AT:null]);
  return result.rowCount||0;
 }

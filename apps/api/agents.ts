@@ -32,9 +32,9 @@ async function checkChannelConflict(db:import('./db.js').DB,id:string,b:z.infer<
  if(others.some(o=>o.config.channels?.some((c:string)=>b.config.channels.includes(c))))throw new AppError(409,'Um dos canais já possui agente ativo.');
 }
 async function cancelPausedAgentWork(db:import('./db.js').DB,config:any){
- if(!config.channels?.includes(process.env.EVOLUTION_INSTANCE||''))return;
- await db.query("UPDATE integration.jobs j SET state='cancelled',lease_token=NULL FROM attendance.conversations c WHERE j.conversation_id=c.id AND c.state='ai' AND j.state IN('pending','running')");
- await db.query("UPDATE integration.outbox o SET state='cancelled' FROM messaging.messages m WHERE o.message_id=m.id AND m.author='ai' AND o.state='pending'");
+ if(!config.channels?.length)return;
+ await db.query("UPDATE integration.jobs j SET state='cancelled',lease_token=NULL FROM attendance.conversations c WHERE j.conversation_id=c.id AND c.state='ai' AND j.state IN('pending','running') AND c.channel_instance=ANY($1::text[])",[config.channels]);
+ await db.query("UPDATE integration.outbox o SET state='cancelled' FROM messaging.messages m WHERE o.message_id=m.id AND m.author='ai' AND o.state='pending' AND EXISTS(SELECT 1 FROM attendance.conversations c WHERE c.id=o.conversation_id AND c.channel_instance=ANY($1::text[]))",[config.channels]);
  await db.query("UPDATE messaging.messages m SET status='cancelled' FROM integration.outbox o WHERE o.message_id=m.id AND m.author='ai' AND m.status='pending' AND o.state='cancelled'");
 }
 export async function saveAgent(actor:Actor,id:string|null,raw:unknown){
@@ -44,7 +44,7 @@ export async function saveAgent(actor:Actor,id:string|null,raw:unknown){
  if(id&&!previous)throw new AppError(404,'Agente não encontrado.');
  b.config.channels=reconcileAgentChannels(b.config.channels,await ownedInstanceNames(db),previous?.config?.channels||[]);
  await validateAgent(actor,b);await checkChannelConflict(db,key,b);
- if(id){if(previous?.active&&!b.active)await cancelPausedAgentWork(db,previous.config);const r=await db.query('UPDATE ops.ai_agents SET name=$2,active=$3,config=$4,updated_at=now() WHERE id=$1 AND deleted_at IS NULL',[key,b.name,b.active,b.config]);if(!r.rowCount)throw new AppError(404,'Agente não encontrado.');}
+ if(id){if(previous?.active)await cancelPausedAgentWork(db,{...previous.config,channels:(previous.config.channels||[]).filter((name:string)=>!b.active||!b.config.channels.includes(name))});const r=await db.query('UPDATE ops.ai_agents SET name=$2,active=$3,config=$4,updated_at=now() WHERE id=$1 AND deleted_at IS NULL',[key,b.name,b.active,b.config]);if(!r.rowCount)throw new AppError(404,'Agente não encontrado.');}
  else await db.query('INSERT INTO ops.ai_agents(id,name,active,config) VALUES($1,$2,$3,$4)',[key,b.name,b.active,b.config]);
  await audit(db,actor.id,'ai-agent.save',key,{active:b.active});return {id:key};});
 }
@@ -61,7 +61,7 @@ export async function setAgentChannel(actor:Actor,id:string,raw:unknown){
  const channels=enabled?[...new Set([...(row.active?current:[]),channel])]:current.filter(name=>name!==channel);
  const active=channels.length>0&&(enabled||row.active);
  const b=agentInput.parse({name:row.name,active,config:{...row.config,channels}});await validateAgent(actor,b);await checkChannelConflict(db,id,b);
- if(row.active&&(!active||(current.includes(process.env.EVOLUTION_INSTANCE||'')&&!channels.includes(process.env.EVOLUTION_INSTANCE||''))))await cancelPausedAgentWork(db,row.config);
+ if(row.active)await cancelPausedAgentWork(db,{...row.config,channels:current.filter(name=>!channels.includes(name))});
  await db.query('UPDATE ops.ai_agents SET active=$2,config=$3,updated_at=now() WHERE id=$1',[id,active,b.config]);
  await audit(db,actor.id,'ai-agent.channel',id,{channel,enabled,active});return {id,active,channels};
  });

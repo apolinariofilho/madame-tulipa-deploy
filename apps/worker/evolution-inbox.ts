@@ -1,3 +1,4 @@
+import {enabledInstanceNames} from '../api/channel-routing.js';
 import {mirrorWhatsAppOutgoing} from './outgoing-sync.js';
 import {pool} from '../api/db.js';
 import {evolution,loadLocalSettings,isOwnedInstance} from '../api/settings.js';
@@ -7,7 +8,10 @@ import {ZodError} from 'zod';
 
 /** Local installations receive through authenticated polling; webhooks deduplicate by the same event ID. */
 export async function syncEvolutionInbox(){
- await loadLocalSettings();const instance=process.env.EVOLUTION_INSTANCE;
+ let total=0;for(const instance of await enabledInstanceNames()){try{total+=await syncInstanceInbox(instance);}catch{console.warn(JSON.stringify({event:'inbox.channel_failed',instance}));}}return total;
+}
+async function syncInstanceInbox(instance:string){
+ await loadLocalSettings();
  if(!instance||!process.env.EVOLUTION_URL||!process.env.EVOLUTION_API_KEY)return 0;
  if(!await isOwnedInstance(instance))return 0;
  const db=await pool.connect();let locked=false;let received=0;
@@ -31,7 +35,7 @@ export async function syncEvolutionInbox(){
    if(typeof record.key?.fromMe!=='boolean')continue;
    const timestamp=Number(record.messageTimestamp)*(Number(record.messageTimestamp)<1e12?1000:1);
    if(timestamp<from.getTime()||timestamp>until.getTime())continue;
-   await loadLocalSettings();if(process.env.EVOLUTION_INSTANCE!==instance)return received;
+   await loadLocalSettings();if(!(await enabledInstanceNames()).includes(instance))return received;
    let message:ReturnType<typeof normalizeEvolution>;
    try{message=normalizeEvolution({event:'messages.upsert',instance,data:record},instance);}catch(error){if(!(error instanceof ZodError))throw error;console.warn(JSON.stringify({event:'inbox.unsupported_record',fields:error.issues.map(issue=>issue.path.join('.'))}));continue;}
    if(!message)continue;

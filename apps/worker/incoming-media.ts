@@ -1,9 +1,13 @@
+import {enabledInstanceNames} from '../api/channel-routing.js';
 import {pool,tx} from '../api/db.js';
 import {evolution,loadLocalSettings,isOwnedInstance} from '../api/settings.js';
 import {parseAttachment} from '../api/attachments.js';
 /** Downloads only media belonging to the selected, system-owned instance through Evolution. */
 export async function hydrateReceivedMedia(){
- await loadLocalSettings();const instance=process.env.EVOLUTION_INSTANCE;if(!instance)return 0;
+ let total=0;for(const instance of await enabledInstanceNames()){try{total+=await hydrateInstanceMedia(instance);}catch{console.warn(JSON.stringify({event:'media.channel_failed',instance}));}}return total;
+}
+async function hydrateInstanceMedia(instance:string){
+ await loadLocalSettings();
  if(!await isOwnedInstance(instance))return 0;
  const prefix='whatsapp:'+instance+':';
  await pool.query("INSERT INTO integration.media_fetch(message_id) SELECT m.id FROM messaging.messages m LEFT JOIN messaging.attachments a ON a.message_id=m.id WHERE m.author IN('client','agent') AND m.kind<>'text' AND a.message_id IS NULL AND left(m.external_id,length($1))=$1 ON CONFLICT DO NOTHING",[prefix]);

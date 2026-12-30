@@ -24,7 +24,7 @@ function runCommercialFlow(messages:CommercialMessage[],catalog:CatalogProduct[]
  if(commercial.unknownRegion&&!commercial.locationText&&!regionFact&&[facts?.name,facts?.date,facts?.address].some(value=>value&&latest.includes(value))){commercial.unknownRegion=false;commercial.reply=null;}
  const base:CommercialDraft=previous?structuredClone(previous):{phase:'quote',data:{}};let draft=base,reply:string|null=null,queue=false,quoted=false,human=false;
  draft.data.qualificationMode='essential';
- if(draft.data.name&&!validCustomerName(draft.data.name,draft.data.qualificationMode!=='complete'))draft.data=recoverCommercialDetails(messages,draft.data,contact.phone);
+ if(draft.data.name&&!validCustomerName(draft.data.name,true))draft.data=recoverCommercialDetails(messages,draft.data,contact.phone);
  const rememberedLoan=messages.filter(message=>message.author==='client'&&isLoanRequest(message.body)).at(-1)?.body;
  if(rememberedLoan&&!draft.data.loanRequest){draft.data.loanRequest=rememberedLoan.slice(0,700);draft.data.loanLiters=loanLiters(rememberedLoan);}
  // Continue old drafts at the new installation question instead of re-asking delivery date.
